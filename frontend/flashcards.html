@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flashcards — StudyAI</title>
+  <meta name="description" content="AI-generated flashcards with 3D flip animations. Study smarter." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .flashcard-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-lg); flex-wrap: wrap; }
+    .flashcard-progress { text-align: center; color: var(--text-muted); font-size: var(--font-size-sm); margin-top: 16px; }
+    .flashcard-nav { display: flex; align-items: center; gap: var(--spacing-lg); justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+    .sets-list { display: flex; flex-direction: column; gap: 10px; }
+    .set-item { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; cursor: pointer; transition: all var(--transition-fast); }
+    .set-item:hover, .set-item.active { border-color: var(--primary); background: rgba(99,102,241,0.08); }
+    .set-title { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .difficult-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-size: 10px; font-weight: 700; background: rgba(245,158,11,0.15); color: var(--warning-light); border: 1px solid rgba(245,158,11,0.3); }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header">
+          <h1 class="page-title">Flashcards</h1>
+          <p class="page-subtitle">AI-generated flashcards with 3D flip animations</p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 280px 1fr; gap: var(--spacing-xl);">
+          <!-- Left panel -->
+          <div style="display: flex; flex-direction: column; gap: var(--spacing-lg);">
+            <div class="card">
+              <h4 class="font-bold mb-md">Generate New Set</h4>
+              <div class="form-group">
+                <label class="form-label">Select Note</label>
+                <select class="form-select" id="note-select"><option value="">-- Choose note --</option></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cards: <span id="num-cards-display" style="color:var(--primary-light);">15</span></label>
+                <input type="range" id="num-cards" min="5" max="30" value="15" style="width:100%;accent-color:var(--primary);" />
+              </div>
+              <button class="btn btn-primary btn-full" id="generate-btn" disabled>🃏 Generate Flashcards</button>
+            </div>
+
+            <div class="card" style="flex: 1;">
+              <h4 class="font-bold mb-md">My Sets</h4>
+              <div id="sets-list" class="sets-list">
+                <p style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px 0;">No flashcard sets yet</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Flashcard viewer -->
+          <div id="viewer-panel">
+            <div class="empty-state card" id="empty-viewer" style="min-height: 400px;">
+              <div class="empty-icon">🃏</div>
+              <h3 class="empty-title">No Flashcards Selected</h3>
+              <p class="empty-description">Generate a new set or select one from the left panel.</p>
+            </div>
+
+            <div class="hidden" id="flashcard-viewer">
+              <div class="card mb-md">
+                <div class="flashcard-controls">
+                  <div>
+                    <h3 class="font-bold" id="set-title-display">Flashcard Set</h3>
+                    <span style="font-size:12px;color:var(--text-muted);" id="set-stats"></span>
+                  </div>
+                  <div class="flex gap-sm">
+                    <button class="btn btn-ghost btn-sm" id="difficult-only-btn">⚠️ Difficult Only</button>
+                    <button class="btn btn-ghost btn-sm" id="shuffle-btn">🔀 Shuffle</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Flashcard -->
+              <div class="flashcard-scene" id="flashcard-scene">
+                <div class="flashcard" id="flashcard" title="Click to flip">
+                  <div class="flashcard-face flashcard-front">
+                    <div class="flashcard-label">Question</div>
+                    <div class="flashcard-question" id="card-question"></div>
+                    <div class="flashcard-hint">👆 Click to reveal answer</div>
+                  </div>
+                  <div class="flashcard-face flashcard-back">
+                    <div class="flashcard-label">Answer</div>
+                    <div class="flashcard-answer" id="card-answer"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Progress -->
+              <div class="flashcard-progress" id="card-progress">Card 1 of 15</div>
+
+              <!-- Navigation -->
+              <div class="flashcard-nav">
+                <button class="btn btn-ghost" id="prev-card">← Previous</button>
+                <button class="btn btn-danger btn-sm" id="mark-difficult-btn" title="Mark as difficult">⚠️ Difficult</button>
+                <button class="btn btn-success btn-sm" id="mark-easy-btn" style="background:rgba(16,185,129,0.15);color:var(--success-light);border:1px solid rgba(16,185,129,0.3);" title="Mark as easy">✓ Got it</button>
+                <button class="btn btn-ghost" id="next-card">Next →</button>
+              </div>
+
+              <div class="progress-bar mt-md"><div class="progress-fill" id="card-progress-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI, flashcardsAPI } from './js/api.js';
+    import { showToast } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('flashcards');
+    renderTopbar('Flashcards');
+    initAuthGuard();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const preNote = urlParams.get('note');
+
+    let allSets = [], currentSet = null, currentCards = [], currentIdx = 0;
+    let isFlipped = false, showDifficultOnly = false;
+
+    document.getElementById('num-cards').addEventListener('input', e => {
+      document.getElementById('num-cards-display').textContent = e.target.value;
+    });
+
+    document.getElementById('note-select').addEventListener('change', e => {
+      document.getElementById('generate-btn').disabled = !e.target.value;
+    });
+
+    document.getElementById('generate-btn').addEventListener('click', async () => {
+      const noteId = document.getElementById('note-select').value;
+      const numCards = parseInt(document.getElementById('num-cards').value);
+      const btn = document.getElementById('generate-btn');
+      btn.disabled = true; btn.textContent = '⏳ Generating...';
+      try {
+        const result = await flashcardsAPI.generate({ note_id: noteId, num_cards: numCards });
+        allSets.unshift(result);
+        renderSetsList();
+        loadSet(result);
+        showToast(`${result.cards.length} flashcards generated!`, 'success');
+      } catch(e) {
+        showToast(e.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '🃏 Generate Flashcards';
+      }
+    });
+
+    function renderSetsList() {
+      const el = document.getElementById('sets-list');
+      if (allSets.length === 0) {
+        el.innerHTML = '<p style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px 0;">No flashcard sets yet</p>';
+        return;
+      }
+      el.innerHTML = allSets.map((s, i) => {
+        const difficult = s.cards.filter(c => c.is_difficult).length;
+        return `
+          <div class="set-item ${currentSet?.set_id === s.set_id ? 'active' : ''}" data-index="${i}">
+            <div class="set-title">${s.title}</div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;">
+              <span style="font-size:11px;color:var(--text-muted);">${s.cards.length} cards</span>
+              ${difficult > 0 ? `<span class="difficult-badge">⚠️ ${difficult} difficult</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      el.querySelectorAll('.set-item').forEach(item => {
+        item.addEventListener('click', () => loadSet(allSets[item.dataset.index]));
+      });
+    }
+
+    function loadSet(set) {
+      currentSet = set;
+      currentCards = [...set.cards];
+      currentIdx = 0;
+      showDifficultOnly = false;
+      document.getElementById('empty-viewer').classList.add('hidden');
+      document.getElementById('flashcard-viewer').classList.remove('hidden');
+      document.getElementById('set-title-display').textContent = set.title;
+      renderSetsList();
+      renderCard();
+    }
+
+    function renderCard() {
+      if (currentCards.length === 0) return;
+      const card = currentCards[currentIdx];
+      const flashcard = document.getElementById('flashcard');
+      isFlipped = false;
+      flashcard.classList.remove('flipped');
+
+      document.getElementById('card-question').textContent = card.question;
+      document.getElementById('card-answer').textContent = card.answer;
+      document.getElementById('card-progress').textContent = `Card ${currentIdx + 1} of ${currentCards.length}`;
+      document.getElementById('card-progress-bar').style.width = ((currentIdx + 1) / currentCards.length * 100) + '%';
+      document.getElementById('prev-card').disabled = currentIdx === 0;
+      document.getElementById('next-card').disabled = currentIdx === currentCards.length - 1;
+
+      const markDiffBtn = document.getElementById('mark-difficult-btn');
+      const markEasyBtn = document.getElementById('mark-easy-btn');
+      markDiffBtn.style.display = card.is_difficult ? 'none' : 'inline-flex';
+      markEasyBtn.style.display = card.is_difficult ? 'inline-flex' : 'none';
+
+      const difficult = currentSet.cards.filter(c => c.is_difficult).length;
+      document.getElementById('set-stats').textContent = `${currentCards.length} cards · ${difficult} difficult`;
+    }
+
+    document.getElementById('flashcard').addEventListener('click', () => {
+      isFlipped = !isFlipped;
+      document.getElementById('flashcard').classList.toggle('flipped', isFlipped);
+    });
+
+    document.getElementById('prev-card').addEventListener('click', () => { if (currentIdx > 0) { currentIdx--; renderCard(); }});
+    document.getElementById('next-card').addEventListener('click', () => { if (currentIdx < currentCards.length - 1) { currentIdx++; renderCard(); }});
+
+    document.getElementById('shuffle-btn').addEventListener('click', () => {
+      for (let i = currentCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [currentCards[i], currentCards[j]] = [currentCards[j], currentCards[i]];
+      }
+      currentIdx = 0;
+      renderCard();
+      showToast('Cards shuffled!', 'info');
+    });
+
+    document.getElementById('difficult-only-btn').addEventListener('click', () => {
+      showDifficultOnly = !showDifficultOnly;
+      currentCards = showDifficultOnly ? currentSet.cards.filter(c => c.is_difficult) : [...currentSet.cards];
+      currentIdx = 0;
+      renderCard();
+      document.getElementById('difficult-only-btn').textContent = showDifficultOnly ? '📋 All Cards' : '⚠️ Difficult Only';
+      if (showDifficultOnly && currentCards.length === 0) showToast('No difficult cards marked yet!', 'info');
+    });
+
+    async function markCard(isDifficult) {
+      const card = currentCards[currentIdx];
+      try {
+        await flashcardsAPI.updateDifficulty({ set_id: currentSet.set_id, card_id: card.card_id, is_difficult: isDifficult });
+        card.is_difficult = isDifficult;
+        // Update in currentSet
+        const original = currentSet.cards.find(c => c.card_id === card.card_id);
+        if (original) original.is_difficult = isDifficult;
+        renderCard();
+        showToast(isDifficult ? 'Marked as difficult' : 'Great, marked as easy!', isDifficult ? 'warning' : 'success');
+      } catch(e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    document.getElementById('mark-difficult-btn').addEventListener('click', () => markCard(true));
+    document.getElementById('mark-easy-btn').addEventListener('click', () => markCard(false));
+
+    document.addEventListener('auth:ready', async () => {
+      const notes = await notesAPI.list().catch(() => []);
+      const sel = document.getElementById('note-select');
+      notes.forEach(n => { const o = document.createElement('option'); o.value = n.note_id; o.textContent = n.file_name; sel.appendChild(o); });
+      if (preNote) { sel.value = preNote; document.getElementById('generate-btn').disabled = false; }
+
+      allSets = await flashcardsAPI.list().catch(() => []);
+      renderSetsList();
+      if (allSets.length > 0) loadSet(allSets[0]);
+    });
+  </script>
+</body>
+</html>

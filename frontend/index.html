@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyAI — AI-Powered Study Assistant</title>
+  <meta name="description" content="Supercharge your studies with AI-powered summaries, quizzes, flashcards, and smart chat. StudyAI is your intelligent academic companion." />
+  <link rel="stylesheet" href="css/main.css" />
+  <style>
+    /* ─── Custom Landing Page Colors ───────────────────────── */
+    body {
+      --primary: #2563EB;
+      --primary-light: #60A5FA;
+      --accent: #7C3AED;
+      --accent-light: #06B6D4;
+      --bg-primary: #0F172A;
+      --bg-secondary: #1E293B;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --border-color: rgba(255, 255, 255, 0.1);
+      --gradient-primary: linear-gradient(135deg, #2563EB, #7C3AED);
+      --gradient-hero: linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #334155 100%);
+      --glass-bg: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      
+      overflow-x: hidden;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+
+    /* Override buttons for hover glow */
+    .btn-primary {
+      background: var(--gradient-primary) !important;
+      color: #F8FAFC !important;
+      border: none !important;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3) !important;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 0 20px rgba(124, 58, 237, 0.6) !important;
+    }
+    
+    .gradient-text {
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-primary);
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      background: var(--gradient-hero);
+      pointer-events: none;
+    }
+    .hero-bg::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80vw;
+      height: 80vh;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.15) 0%, rgba(124, 58, 237, 0.15) 50%, transparent 70%);
+      filter: blur(80px);
+      z-index: 0;
+    }
+
+    .hero-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+    }
+
+    .nav-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 48px;
+      background: rgba(10, 14, 26, 0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-color);
+      transition: all 0.3s ease;
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .nav-logo-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--gradient-primary);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .nav-logo-text {
+      font-size: 20px;
+      font-weight: 800;
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-content {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 120px 48px 80px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(99, 102, 241, 0.1);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary-light);
+      margin-bottom: 24px;
+    }
+
+    .hero-title {
+      font-size: clamp(2.5rem, 5vw, 4.5rem);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      margin-bottom: 24px;
+    }
+
+    .hero-title .gradient-word {
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      background-size: 200% 200%;
+      animation: gradientFlow 4s ease infinite;
+    }
+
+    .hero-desc {
+      font-size: 1.2rem;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 40px;
+      max-width: 480px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hero-visual {
+      position: relative;
+    }
+
+    .hero-card-stack {
+      position: relative;
+      padding: 20px;
+    }
+
+    .hero-card {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .hero-card.main {
+      position: relative;
+      z-index: 3;
+      animation: float 6s ease-in-out infinite;
+    }
+
+    .hero-card.bg1 {
+      position: absolute;
+      top: 0;
+      right: -20px;
+      bottom: 0;
+      left: 20px;
+      z-index: 1;
+      opacity: 0.5;
+      transform: rotate(3deg);
+    }
+
+    .hero-card.bg2 {
+      position: absolute;
+      top: 10px;
+      right: -10px;
+      bottom: 10px;
+      left: 10px;
+      z-index: 2;
+      opacity: 0.7;
+      transform: rotate(1.5deg);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .card-icon-circle {
+      width: 44px;
+      height: 44px;
+      background: var(--gradient-primary);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .card-title-sm { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+    .card-subtitle-sm { font-size: 12px; color: var(--text-muted); }
+
+    .mini-stat-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .mini-stat {
+      background: var(--bg-input);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .mini-stat-num { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+    .mini-stat-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .ai-response-preview {
+      background: var(--bg-input);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 16px;
+    }
+
+    .ai-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-light);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .ai-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* ─── Features Section ──────────────────────────── */
+    .features-section {
+      padding: 120px 48px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary-light);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: clamp(2rem, 3.5vw, 3rem);
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 16px;
+      line-height: 1.2;
+    }
+
+    .section-desc {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      max-width: 560px;
+      margin: 0 auto 64px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .feature-card {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 32px;
+      transition: all var(--transition-base);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--gradient-primary);
+      opacity: 0;
+      transition: opacity var(--transition-base);
+    }
+
+    .feature-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-primary);
+      transform: translateY(-4px);
+    }
+
+    .feature-card:hover::before { opacity: 0.04; }
+    .feature-card > * { position: relative; z-index: 1; }
+
+    .feature-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+
+    .feature-icon.purple { background: rgba(99, 102, 241, 0.15); }
+    .feature-icon.cyan { background: rgba(6, 182, 212, 0.15); }
+    .feature-icon.green { background: rgba(16, 185, 129, 0.15); }
+    .feature-icon.amber { background: rgba(245, 158, 11, 0.15); }
+    .feature-icon.pink { background: rgba(236, 72, 153, 0.15); }
+    .feature-icon.blue { background: rgba(59, 130, 246, 0.15); }
+
+    .feature-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 10px; }
+    .feature-desc { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; }
+
+    /* ─── Stats Section ─────────────────────────────── */
+    .stats-section {
+      padding: 80px 48px;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .stats-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 48px;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 3rem;
+      font-weight: 900;
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-desc { color: var(--text-secondary); font-size: 1rem; margin-top: 4px; }
+
+    /* ─── CTA Section ───────────────────────────────── */
+    .cta-section {
+      padding: 120px 48px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cta-bg {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 50%, rgba(37, 99, 235, 0.15) 0%, rgba(124, 58, 237, 0.05) 40%, transparent 70%);
+    }
+
+    .cta-content { position: relative; z-index: 1; max-width: 600px; margin: 0 auto; }
+
+    /* ─── Footer ────────────────────────────────────── */
+    .footer {
+      padding: 48px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .footer-text { color: var(--text-muted); font-size: 14px; }
+
+    @media (max-width: 1024px) {
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .stats-inner { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .nav-bar { padding: 16px 24px; }
+      .hero-content { grid-template-columns: 1fr; padding: 100px 24px 60px; gap: 48px; }
+      .hero-visual { display: none; }
+      .features-section, .cta-section { padding: 80px 24px; }
+      .features-grid { grid-template-columns: 1fr; }
+      .stats-inner { grid-template-columns: repeat(2, 1fr); gap: 32px; }
+      .footer { flex-direction: column; gap: 16px; text-align: center; padding: 32px 24px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav-bar" id="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">🎓</div>
+      <span class="nav-logo-text">StudyAI</span>
+    </a>
+    <div class="nav-links">
+      <a href="login.html" class="btn btn-ghost btn-sm">Sign In</a>
+      <a href="signup.html" class="btn btn-primary btn-sm">Get Started Free</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+
+    <div class="hero-content">
+      <div class="hero-text">
+        <div class="hero-badge">
+          ✨ Powered by Google Gemini AI
+        </div>
+        <h1 class="hero-title">
+          Study Smarter,<br />
+          Not <span class="gradient-word">Harder</span>
+        </h1>
+        <p class="hero-desc">
+          Upload your notes and let AI generate summaries, quizzes, and flashcards instantly.
+          Chat with your study material and ace every exam.
+        </p>
+        <div class="hero-actions">
+          <a href="signup.html" class="btn btn-primary btn-lg">
+            🚀 Start Learning Free
+          </a>
+          <a href="login.html" class="btn btn-ghost btn-lg">
+            Sign In →
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="hero-card-stack">
+          <div class="hero-card bg1"></div>
+          <div class="hero-card bg2"></div>
+          <div class="hero-card main">
+            <div class="card-header">
+              <div class="card-icon-circle">🎓</div>
+              <div>
+                <div class="card-title-sm">StudyAI Dashboard</div>
+                <div class="card-subtitle-sm">Your learning hub</div>
+              </div>
+            </div>
+
+            <div class="mini-stat-row">
+              <div class="mini-stat">
+                <div class="mini-stat-num" style="color: var(--primary-light);">24</div>
+                <div class="mini-stat-label">Notes Uploaded</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-num" style="color: var(--accent-light);">18</div>
+                <div class="mini-stat-label">Quizzes Taken</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-num" style="color: var(--success-light);">94%</div>
+                <div class="mini-stat-label">Avg Score</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-num" style="color: var(--warning-light);">312</div>
+                <div class="mini-stat-label">Flashcards</div>
+              </div>
+            </div>
+
+            <div class="ai-response-preview">
+              <div class="ai-tag">⚡ AI Summary</div>
+              <div class="ai-text">
+                "The mitochondria is the powerhouse of the cell, responsible for producing ATP through cellular respiration via the Krebs cycle..."
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="features-section">
+    <div class="section-label">Everything You Need</div>
+    <h2 class="section-title">AI-Powered Learning Tools</h2>
+    <p class="section-desc">From uploading notes to acing exams — StudyAI handles every step of your learning journey.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon purple">📝</div>
+        <h3 class="feature-title">Smart Summaries</h3>
+        <p class="feature-desc">Generate concise or detailed AI summaries, key points, and concept extractions from any uploaded document.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon cyan">📊</div>
+        <h3 class="feature-title">AI Quiz Generator</h3>
+        <p class="feature-desc">Create MCQ and true/false quizzes with easy, medium, or hard difficulty. Timed with auto-submit and score analysis.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon green">🃏</div>
+        <h3 class="feature-title">Flashcard Sets</h3>
+        <p class="feature-desc">Auto-generate flashcards with beautiful 3D flip animations. Mark difficult cards and track your mastery.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon amber">💬</div>
+        <h3 class="feature-title">Chat With Notes</h3>
+        <p class="feature-desc">Ask questions about your uploaded notes and get context-aware AI answers with source references.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon pink">📈</div>
+        <h3 class="feature-title">Progress Analytics</h3>
+        <p class="feature-desc">Track weekly uploads, quiz scores, study hours, and identify your strongest and weakest subjects.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon blue">📁</div>
+        <h3 class="feature-title">Notes Library</h3>
+        <p class="feature-desc">Upload PDF, DOCX, and TXT files. Search, filter by subject, and manage all your study materials.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats Section -->
+  <div class="stats-section">
+    <div class="stats-inner">
+      <div>
+        <div class="stat-number">10K+</div>
+        <div class="stat-desc">Students Learning</div>
+      </div>
+      <div>
+        <div class="stat-number">500K+</div>
+        <div class="stat-desc">Flashcards Generated</div>
+      </div>
+      <div>
+        <div class="stat-number">95%</div>
+        <div class="stat-desc">Exam Pass Rate</div>
+      </div>
+      <div>
+        <div class="stat-number">3x</div>
+        <div class="stat-desc">Faster Study Sessions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA Section -->
+  <section class="cta-section">
+    <div class="cta-bg"></div>
+    <div class="cta-content">
+      <h2 class="section-title">Ready to Transform<br/>Your Studies?</h2>
+      <p class="section-desc" style="margin-bottom: 40px;">Join thousands of students using AI to study smarter. Start for free today.</p>
+      <a href="signup.html" class="btn btn-primary btn-lg">
+        🚀 Create Free Account
+      </a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer">
+      <div class="flex items-center gap-md">
+        <div class="nav-logo-icon" style="width: 28px; height: 28px; font-size: 14px; border-radius: 8px;">🎓</div>
+        <span class="font-bold gradient-text">StudyAI</span>
+      </div>
+      <p class="footer-text">© 2025 StudyAI. Built with ❤️ and Google Gemini AI.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Navbar scroll effect
+    window.addEventListener('scroll', () => {
+      document.getElementById('navbar').style.background =
+        window.scrollY > 50
+          ? 'rgba(10, 14, 26, 0.95)'
+          : 'rgba(10, 14, 26, 0.8)';
+    });
+  </script>
+</body>
+</html>

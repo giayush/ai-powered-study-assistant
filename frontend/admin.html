@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — StudyAI</title>
+  <meta name="description" content="Admin panel — manage users, monitor platform statistics, and send announcements." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .admin-tabs { display: flex; gap: 4px; background: var(--bg-input); border-radius: var(--radius-md); padding: 4px; margin-bottom: var(--spacing-xl); }
+    .admin-tab { flex: 1; padding: 10px 16px; border-radius: var(--radius-sm); border: none; background: transparent; color: var(--text-secondary); font-family: var(--font-family); font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; transition: all var(--transition-fast); }
+    .admin-tab.active { background: var(--primary); color: white; box-shadow: var(--shadow-primary); }
+    .user-row { display: flex; align-items: center; gap: var(--spacing-md); padding: var(--spacing-md); border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--gradient-card); margin-bottom: 8px; flex-wrap: wrap; }
+    .user-avatar-sm { width: 36px; height: 36px; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: white; flex-shrink: 0; }
+    .user-info-col { flex: 1; min-width: 120px; }
+    .user-actions { display: flex; gap: 8px; margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header">
+          <h1 class="page-title">Admin Dashboard</h1>
+          <p class="page-subtitle">Platform management and monitoring</p>
+        </div>
+
+        <!-- Platform Stats -->
+        <div class="grid-3 stagger-in mb-lg">
+          <div class="stat-card"><div class="stat-icon purple">👥</div><div><div class="stat-value" id="a-users">—</div><div class="stat-label">Total Users</div></div></div>
+          <div class="stat-card"><div class="stat-icon cyan">📚</div><div><div class="stat-value" id="a-notes">—</div><div class="stat-label">Total Notes</div></div></div>
+          <div class="stat-card"><div class="stat-icon green">💾</div><div><div class="stat-value" id="a-storage">—</div><div class="stat-label">Storage Used (MB)</div></div></div>
+          <div class="stat-card"><div class="stat-icon amber">📊</div><div><div class="stat-value" id="a-quizzes">—</div><div class="stat-label">Total Quizzes</div></div></div>
+          <div class="stat-card"><div class="stat-icon cyan">📝</div><div><div class="stat-value" id="a-summaries">—</div><div class="stat-label">Summaries Generated</div></div></div>
+          <div class="stat-card"><div class="stat-icon purple">🟢</div><div><div class="stat-value" id="a-active">—</div><div class="stat-label">Active Today</div></div></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="admin-tabs">
+          <button class="admin-tab active" data-tab="users">👥 Users</button>
+          <button class="admin-tab" data-tab="announcements">📢 Announcements</button>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="tab-users">
+          <div class="flex items-center justify-between mb-md">
+            <h3 class="font-bold">All Users</h3>
+            <div class="input-group" style="width: 260px;">
+              <span class="input-icon">🔍</span>
+              <input class="form-input" type="text" id="user-search" placeholder="Search users..." />
+            </div>
+          </div>
+          <div id="users-list">
+            <div class="shimmer-line full" style="height: 60px; border-radius: 12px; margin-bottom: 8px;"></div>
+            <div class="shimmer-line full" style="height: 60px; border-radius: 12px; margin-bottom: 8px;"></div>
+            <div class="shimmer-line full" style="height: 60px; border-radius: 12px;"></div>
+          </div>
+        </div>
+
+        <!-- Announcements Tab (hidden) -->
+        <div id="tab-announcements" class="hidden">
+          <div class="card mb-lg">
+            <h3 class="font-bold mb-lg">📢 Send Announcement</h3>
+            <div class="form-group">
+              <label class="form-label">Title</label>
+              <input class="form-input" type="text" id="ann-title" placeholder="Announcement title..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Message</label>
+              <textarea class="form-textarea" id="ann-message" placeholder="Your announcement message..."></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Send to</label>
+              <select class="form-select" id="ann-target">
+                <option value="">All Users</option>
+                <option value="student">Students Only</option>
+                <option value="admin">Admins Only</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="send-ann-btn">📢 Send Announcement</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete User Modal -->
+  <div class="modal-overlay hidden" id="delete-user-modal">
+    <div class="modal" style="max-width:400px;">
+      <h3 class="modal-title">⚠️ Delete User?</h3>
+      <p style="color:var(--text-secondary);">This will permanently delete <strong id="del-user-email"></strong> and ALL their data. This cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="cancel-del-user">Cancel</button>
+        <button class="btn btn-danger" id="confirm-del-user">Delete User</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { adminAPI } from './js/api.js';
+    import { showToast } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('admin');
+    renderTopbar('Admin Panel');
+    initAuthGuard();
+
+    let allUsers = [], deleteTargetUid = null;
+
+    // Tab switching
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
+        document.getElementById('tab-announcements').classList.toggle('hidden', tab.dataset.tab !== 'announcements');
+      });
+    });
+
+    function renderUsers(users) {
+      const el = document.getElementById('users-list');
+      if (users.length === 0) {
+        el.innerHTML = '<div class="empty-state" style="padding:40px;"><div class="empty-icon">👥</div><p class="empty-title">No users found</p></div>';
+        return;
+      }
+      el.innerHTML = users.map(u => `
+        <div class="user-row">
+          <div class="user-avatar-sm">${(u.display_name || u.email).charAt(0).toUpperCase()}</div>
+          <div class="user-info-col">
+            <div style="font-size:14px;font-weight:600;color:var(--text-primary);">${u.display_name || '—'}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${u.email}</div>
+          </div>
+          <span class="badge ${u.role === 'admin' ? 'badge-primary' : 'badge-accent'}">${u.role}</span>
+          <div style="display:flex;gap:6px;font-size:12px;color:var(--text-muted);">
+            <span>📚 ${u.notes_count}</span>
+            <span>📊 ${u.quizzes_count}</span>
+          </div>
+          <div class="user-actions">
+            <button class="btn btn-ghost btn-sm role-btn" data-uid="${u.uid}" data-role="${u.role}">
+              ${u.role === 'admin' ? '→ Student' : '→ Admin'}
+            </button>
+            <button class="btn btn-danger btn-sm del-user-btn" data-uid="${u.uid}" data-email="${u.email}">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+
+      el.querySelectorAll('.del-user-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          deleteTargetUid = btn.dataset.uid;
+          document.getElementById('del-user-email').textContent = btn.dataset.email;
+          document.getElementById('delete-user-modal').classList.remove('hidden');
+        });
+      });
+
+      el.querySelectorAll('.role-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const newRole = btn.dataset.role === 'admin' ? 'student' : 'admin';
+          try {
+            await adminAPI.updateUserRole(btn.dataset.uid, newRole);
+            showToast(`User role updated to ${newRole}`, 'success');
+            loadData();
+          } catch(e) { showToast(e.message, 'error'); }
+        });
+      });
+    }
+
+    document.getElementById('user-search').addEventListener('input', e => {
+      const q = e.target.value.toLowerCase();
+      renderUsers(allUsers.filter(u => u.email.toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q)));
+    });
+
+    document.getElementById('cancel-del-user').addEventListener('click', () => {
+      document.getElementById('delete-user-modal').classList.add('hidden');
+    });
+
+    document.getElementById('confirm-del-user').addEventListener('click', async () => {
+      try {
+        await adminAPI.deleteUser(deleteTargetUid);
+        allUsers = allUsers.filter(u => u.uid !== deleteTargetUid);
+        renderUsers(allUsers);
+        showToast('User deleted successfully.', 'success');
+      } catch(e) { showToast(e.message, 'error'); }
+      document.getElementById('delete-user-modal').classList.add('hidden');
+    });
+
+    document.getElementById('send-ann-btn').addEventListener('click', async () => {
+      const title = document.getElementById('ann-title').value.trim();
+      const message = document.getElementById('ann-message').value.trim();
+      const target = document.getElementById('ann-target').value;
+      if (!title || !message) { showToast('Please fill in title and message.', 'warning'); return; }
+      try {
+        await adminAPI.createAnnouncement({ title, message, target_role: target || null });
+        showToast('Announcement sent!', 'success');
+        document.getElementById('ann-title').value = '';
+        document.getElementById('ann-message').value = '';
+      } catch(e) { showToast(e.message, 'error'); }
+    });
+
+    async function loadData() {
+      try {
+        const stats = await adminAPI.getStats();
+        document.getElementById('a-users').textContent = stats.total_users;
+        document.getElementById('a-notes').textContent = stats.total_notes;
+        document.getElementById('a-storage').textContent = stats.total_storage_mb;
+        document.getElementById('a-quizzes').textContent = stats.total_quizzes;
+        document.getElementById('a-summaries').textContent = stats.total_summaries;
+        document.getElementById('a-active').textContent = stats.active_users_today;
+      } catch(e) {}
+
+      try {
+        allUsers = await adminAPI.listUsers();
+        renderUsers(allUsers);
+      } catch(e) {
+        document.getElementById('users-list').innerHTML = '<div class="empty-state"><div class="empty-icon">🔒</div><p class="empty-title">Admin access required</p><p class="empty-description">Your account needs admin role to view this panel.</p></div>';
+      }
+    }
+
+    document.addEventListener('auth:ready', loadData);
+  </script>
+</body>
+</html>

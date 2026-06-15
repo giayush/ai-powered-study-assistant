@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notes Library — StudyAI</title>
+  <meta name="description" content="Browse, search, and manage all your uploaded study notes." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .notes-toolbar { display: flex; gap: var(--spacing-md); align-items: center; flex-wrap: wrap; margin-bottom: var(--spacing-xl); }
+    .notes-toolbar .input-group { flex: 1; min-width: 200px; }
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--spacing-lg); }
+    .note-card { background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--spacing-lg); transition: all var(--transition-base); position: relative; overflow: hidden; }
+    .note-card:hover { border-color: var(--primary); box-shadow: var(--shadow-primary); transform: translateY(-2px); }
+    .note-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--spacing-md); margin-bottom: var(--spacing-md); }
+    .note-type-icon { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+    .note-type-icon.pdf { background: rgba(239,68,68,0.15); }
+    .note-type-icon.docx { background: rgba(59,130,246,0.15); }
+    .note-type-icon.txt { background: rgba(100,100,100,0.15); }
+    .note-actions { display: flex; gap: 4px; opacity: 0; transition: opacity var(--transition-fast); }
+    .note-card:hover .note-actions { opacity: 1; }
+    .note-name { font-weight: 700; color: var(--text-primary); font-size: var(--font-size-base); margin-bottom: 4px; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .note-meta { display: flex; gap: var(--spacing-sm); align-items: center; flex-wrap: wrap; }
+    .note-stat { display: flex; align-items: center; gap: 4px; font-size: var(--font-size-xs); color: var(--text-muted); }
+    .note-footer { display: flex; gap: var(--spacing-sm); margin-top: var(--spacing-md); flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header flex items-center justify-between">
+          <div>
+            <h1 class="page-title">Notes Library</h1>
+            <p class="page-subtitle">All your study materials in one place</p>
+          </div>
+          <a href="upload.html" class="btn btn-primary">📤 Upload New</a>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="notes-toolbar">
+          <div class="input-group">
+            <span class="input-icon">🔍</span>
+            <input class="form-input" type="text" id="search-input" placeholder="Search notes..." />
+          </div>
+          <select class="form-select" id="subject-filter" style="width: auto; min-width: 160px;">
+            <option value="">All Subjects</option>
+          </select>
+          <select class="form-select" id="sort-select" style="width: auto; min-width: 140px;">
+            <option value="date-desc">Newest First</option>
+            <option value="date-asc">Oldest First</option>
+            <option value="name-asc">Name A–Z</option>
+            <option value="size-desc">Largest First</option>
+          </select>
+        </div>
+
+        <!-- Notes Grid -->
+        <div id="notes-grid" class="notes-grid stagger-in">
+          <!-- Skeleton loading -->
+          ${[1,2,3,4,5,6].map(() => `
+            <div class="note-card">
+              <div class="shimmer-line full" style="height:48px;border-radius:12px;margin-bottom:16px;"></div>
+              <div class="shimmer-line medium" style="height:16px;margin-bottom:8px;"></div>
+              <div class="shimmer-line short" style="height:12px;"></div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal -->
+  <div class="modal-overlay hidden" id="delete-modal">
+    <div class="modal" style="max-width:400px;">
+      <h3 class="modal-title">🗑️ Delete Note?</h3>
+      <p style="color:var(--text-secondary);">This will permanently delete "<strong id="delete-note-name"></strong>" and all its AI-generated content. This cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="cancel-delete">Cancel</button>
+        <button class="btn btn-danger" id="confirm-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI } from './js/api.js';
+    import { showToast, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('notes');
+    renderTopbar('Notes Library');
+    initAuthGuard();
+
+    let allNotes = [];
+    let deleteTargetId = null;
+
+    const FILE_ICONS = { pdf: '📕', docx: '📘', txt: '📄' };
+    const formatSize = b => b < 1024*1024 ? (b/1024).toFixed(1)+' KB' : (b/(1024*1024)).toFixed(1)+' MB';
+
+    function renderNotes(notes) {
+      const grid = document.getElementById('notes-grid');
+      if (notes.length === 0) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;padding:80px 20px;">
+          <div class="empty-icon">📚</div>
+          <h3 class="empty-title">No notes found</h3>
+          <p class="empty-description">Upload your first study material to get started.</p>
+          <a href="upload.html" class="btn btn-primary mt-md">📤 Upload Notes</a>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = notes.map(n => `
+        <div class="note-card" data-id="${n.note_id}">
+          <div class="note-card-header">
+            <div class="note-type-icon ${n.file_type}">${FILE_ICONS[n.file_type] || '📄'}</div>
+            <div class="note-actions">
+              <button class="btn btn-ghost btn-sm btn-icon delete-btn" title="Delete" data-id="${n.note_id}" data-name="${n.file_name}">🗑️</button>
+            </div>
+          </div>
+          <div class="note-name" title="${n.file_name}">${n.file_name}</div>
+          <div class="note-meta mt-sm">
+            <span class="badge badge-primary">${n.subject}</span>
+            <span class="note-stat">📏 ${formatSize(n.file_size)}</span>
+            <span class="note-stat">🕐 ${timeAgo(n.upload_date)}</span>
+          </div>
+          <div class="note-footer">
+            <a href="summary.html?note=${n.note_id}" class="btn btn-ghost btn-sm">📝 Summary</a>
+            <a href="quiz.html?note=${n.note_id}" class="btn btn-ghost btn-sm">📊 Quiz</a>
+            <a href="flashcards.html?note=${n.note_id}" class="btn btn-ghost btn-sm">🃏 Cards</a>
+            <a href="chat.html?note=${n.note_id}" class="btn btn-ghost btn-sm">💬 Chat</a>
+          </div>
+        </div>
+      `).join('');
+
+      // Delete buttons
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          deleteTargetId = btn.dataset.id;
+          document.getElementById('delete-note-name').textContent = btn.dataset.name;
+          document.getElementById('delete-modal').classList.remove('hidden');
+        });
+      });
+    }
+
+    function filterAndSort() {
+      const search = document.getElementById('search-input').value.toLowerCase();
+      const subject = document.getElementById('subject-filter').value;
+      const sort = document.getElementById('sort-select').value;
+
+      let filtered = allNotes.filter(n =>
+        (!search || n.file_name.toLowerCase().includes(search) || n.subject.toLowerCase().includes(search)) &&
+        (!subject || n.subject === subject)
+      );
+
+      filtered.sort((a, b) => {
+        if (sort === 'date-desc') return new Date(b.upload_date) - new Date(a.upload_date);
+        if (sort === 'date-asc') return new Date(a.upload_date) - new Date(b.upload_date);
+        if (sort === 'name-asc') return a.file_name.localeCompare(b.file_name);
+        if (sort === 'size-desc') return b.file_size - a.file_size;
+        return 0;
+      });
+
+      renderNotes(filtered);
+    }
+
+    document.getElementById('search-input').addEventListener('input', filterAndSort);
+    document.getElementById('subject-filter').addEventListener('change', filterAndSort);
+    document.getElementById('sort-select').addEventListener('change', filterAndSort);
+
+    // Delete modal
+    document.getElementById('cancel-delete').addEventListener('click', () => {
+      document.getElementById('delete-modal').classList.add('hidden');
+    });
+    document.getElementById('confirm-delete').addEventListener('click', async () => {
+      if (!deleteTargetId) return;
+      try {
+        await notesAPI.delete(deleteTargetId);
+        allNotes = allNotes.filter(n => n.note_id !== deleteTargetId);
+        filterAndSort();
+        showToast('Note deleted successfully.', 'success');
+      } catch(e) {
+        showToast(e.message, 'error');
+      }
+      document.getElementById('delete-modal').classList.add('hidden');
+      deleteTargetId = null;
+    });
+
+    document.addEventListener('auth:ready', async () => {
+      try {
+        allNotes = await notesAPI.list();
+
+        // Populate subject filter
+        const subjects = [...new Set(allNotes.map(n => n.subject))];
+        const filterEl = document.getElementById('subject-filter');
+        subjects.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s; opt.textContent = s;
+          filterEl.appendChild(opt);
+        });
+
+        filterAndSort();
+      } catch(e) {
+        showToast('Failed to load notes: ' + e.message, 'error');
+        document.getElementById('notes-grid').innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">⚠️</div><h3 class="empty-title">Failed to load</h3></div>`;
+      }
+    });
+  </script>
+</body>
+</html>

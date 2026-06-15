@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Progress Analytics — StudyAI</title>
+  <meta name="description" content="Track your study progress, quiz scores, and subject strengths." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    .chart-card { background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--spacing-xl); }
+    .subject-bar { display: flex; align-items: center; gap: var(--spacing-md); padding: var(--spacing-sm) 0; }
+    .subject-name { width: 120px; font-size: var(--font-size-sm); color: var(--text-secondary); flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .subject-track { flex: 1; height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden; }
+    .subject-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+    .subject-score { width: 40px; text-align: right; font-size: var(--font-size-sm); font-weight: 700; color: var(--text-primary); }
+    .analytics-stat { background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--spacing-xl); text-align: center; }
+    .analytics-stat-num { font-size: var(--font-size-4xl); font-weight: 900; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .analytics-stat-label { color: var(--text-secondary); font-size: var(--font-size-sm); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header">
+          <h1 class="page-title">Progress Analytics</h1>
+          <p class="page-subtitle">Track your learning journey and identify areas to improve</p>
+        </div>
+
+        <!-- Overview Stats -->
+        <div class="grid-4 stagger-in mb-lg" id="overview-stats">
+          <div class="analytics-stat"><div class="analytics-stat-num" id="stat-notes">—</div><div class="analytics-stat-label">📚 Notes Uploaded</div></div>
+          <div class="analytics-stat"><div class="analytics-stat-num" id="stat-quizzes">—</div><div class="analytics-stat-label">📊 Quizzes Taken</div></div>
+          <div class="analytics-stat"><div class="analytics-stat-num" id="stat-hours">—</div><div class="analytics-stat-label">⏱️ Study Hours</div></div>
+          <div class="analytics-stat"><div class="analytics-stat-num" id="stat-avg">—</div><div class="analytics-stat-label">🎯 Avg Quiz Score</div></div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid-2 mb-lg">
+          <div class="chart-card">
+            <h3 class="font-bold mb-md">📅 Notes Uploaded Per Week</h3>
+            <div style="position:relative;height:220px;">
+              <canvas id="uploads-chart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h3 class="font-bold mb-md">📈 Quiz Scores Over Time</h3>
+            <div style="position:relative;height:220px;">
+              <canvas id="scores-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subject Strengths -->
+        <div class="grid-2">
+          <div class="chart-card">
+            <h3 class="font-bold mb-lg">💪 Subject Strengths</h3>
+            <div id="subject-strengths">
+              <p style="color:var(--text-muted);font-size:13px;text-align:center;padding:20px 0;">No quiz data yet</p>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <h3 class="font-bold mb-md">📊 Activity Breakdown</h3>
+            <div style="position:relative;height:220px;">
+              <canvas id="breakdown-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { analyticsAPI } from './js/api.js';
+    import { showToast } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('analytics');
+    renderTopbar('Progress Analytics');
+    initAuthGuard();
+
+    const chartDefaults = {
+      color: 'rgba(140, 150, 200, 0.9)',
+      borderColor: 'rgba(99, 120, 180, 0.15)',
+      gridColor: 'rgba(99, 120, 180, 0.08)',
+    };
+
+    Chart.defaults.color = chartDefaults.color;
+    Chart.defaults.borderColor = chartDefaults.borderColor;
+
+    function createGradient(ctx, color1, color2) {
+      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+      gradient.addColorStop(0, color1);
+      gradient.addColorStop(1, color2);
+      return gradient;
+    }
+
+    document.addEventListener('auth:ready', async () => {
+      try {
+        const data = await analyticsAPI.getDashboard();
+
+        // Overview stats
+        document.getElementById('stat-notes').textContent = data.total_notes;
+        document.getElementById('stat-quizzes').textContent = data.total_quizzes;
+        document.getElementById('stat-hours').textContent = data.total_study_hours.toFixed(1) + 'h';
+
+        const avgScore = data.quiz_scores.length > 0
+          ? Math.round(data.quiz_scores.reduce((sum, s) => sum + s.score, 0) / data.quiz_scores.length)
+          : 0;
+        document.getElementById('stat-avg').textContent = avgScore + '%';
+
+        // Weekly uploads chart
+        const uploadsCtx = document.getElementById('uploads-chart').getContext('2d');
+        const uploadLabels = data.weekly_uploads.map(w => w.week.replace('W', 'Wk '));
+        const uploadData = data.weekly_uploads.map(w => w.count);
+
+        new Chart(uploadsCtx, {
+          type: 'bar',
+          data: {
+            labels: uploadLabels.length > 0 ? uploadLabels : ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+            datasets: [{
+              label: 'Notes',
+              data: uploadData.length > 0 ? uploadData : [0, 0, 0, 0],
+              backgroundColor: createGradient(uploadsCtx, 'rgba(99,102,241,0.8)', 'rgba(99,102,241,0.2)'),
+              borderRadius: 6,
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: chartDefaults.gridColor } }, y: { grid: { color: chartDefaults.gridColor }, ticks: { stepSize: 1 } } } }
+        });
+
+        // Quiz scores chart
+        const scoresCtx = document.getElementById('scores-chart').getContext('2d');
+        const scoreLabels = data.quiz_scores.map((_, i) => `Quiz ${i + 1}`);
+        const scoreData = data.quiz_scores.map(s => s.score);
+
+        new Chart(scoresCtx, {
+          type: 'line',
+          data: {
+            labels: scoreLabels.length > 0 ? scoreLabels : ['Quiz 1', 'Quiz 2', 'Quiz 3'],
+            datasets: [{
+              label: 'Score %',
+              data: scoreData.length > 0 ? scoreData : [0, 0, 0],
+              borderColor: '#06B6D4',
+              backgroundColor: createGradient(scoresCtx, 'rgba(6,182,212,0.3)', 'rgba(6,182,212,0.0)'),
+              tension: 0.4,
+              fill: true,
+              pointBackgroundColor: '#06B6D4',
+              pointRadius: 4,
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: chartDefaults.gridColor } }, y: { grid: { color: chartDefaults.gridColor }, min: 0, max: 100, ticks: { callback: v => v + '%' } } } }
+        });
+
+        // Subject strengths bars
+        const strengthEl = document.getElementById('subject-strengths');
+        if (data.subject_strengths.length > 0) {
+          const sorted = [...data.subject_strengths].sort((a, b) => b.avg_score - a.avg_score);
+          strengthEl.innerHTML = sorted.map(s => {
+            const color = s.avg_score >= 70 ? '#10B981' : s.avg_score >= 50 ? '#F59E0B' : '#EF4444';
+            return `<div class="subject-bar">
+              <div class="subject-name">${s.subject}</div>
+              <div class="subject-track"><div class="subject-fill" style="width:${s.avg_score}%;background:${color};"></div></div>
+              <div class="subject-score" style="color:${color};">${s.avg_score}%</div>
+            </div>`;
+          }).join('');
+        }
+
+        // Breakdown donut chart
+        const breakdownCtx = document.getElementById('breakdown-chart').getContext('2d');
+        new Chart(breakdownCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Notes', 'Summaries', 'Quizzes', 'Flashcards'],
+            datasets: [{
+              data: [data.total_notes, data.total_summaries, data.total_quizzes, data.total_flashcards],
+              backgroundColor: ['rgba(99,102,241,0.8)', 'rgba(6,182,212,0.8)', 'rgba(16,185,129,0.8)', 'rgba(245,158,11,0.8)'],
+              borderColor: 'transparent',
+              hoverOffset: 8,
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 12, padding: 12 } } }, cutout: '65%' }
+        });
+      } catch(e) {
+        showToast('Failed to load analytics: ' + e.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>

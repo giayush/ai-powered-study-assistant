@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Notes — StudyAI</title>
+  <meta name="description" content="Upload your study notes — PDF, DOCX, or TXT files — for AI processing." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .upload-layout { display: grid; grid-template-columns: 1fr 340px; gap: var(--spacing-xl); }
+    .file-preview { background: var(--bg-input); border-radius: var(--radius-md); padding: var(--spacing-md); display: flex; align-items: center; gap: var(--spacing-md); margin-top: var(--spacing-lg); }
+    .file-preview-icon { font-size: 2rem; }
+    .file-preview-info { flex: 1; }
+    .file-preview-name { font-weight: 600; color: var(--text-primary); font-size: var(--font-size-sm); word-break: break-all; }
+    .file-preview-size { color: var(--text-muted); font-size: var(--font-size-xs); }
+    .remove-file { cursor: pointer; color: var(--danger-light); font-size: 1.2rem; }
+    .subjects-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .subject-chip { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: 600; cursor: pointer; text-align: center; transition: all var(--transition-fast); color: var(--text-secondary); background: var(--bg-input); }
+    .subject-chip:hover, .subject-chip.selected { background: rgba(99,102,241,0.15); border-color: var(--primary); color: var(--primary-light); }
+    .upload-progress { margin-top: var(--spacing-lg); display: none; }
+    .recent-uploads-item { display: flex; align-items: center; gap: var(--spacing-md); padding: var(--spacing-md) 0; border-bottom: 1px solid var(--border-color); }
+    .recent-uploads-item:last-child { border-bottom: none; }
+    @media (max-width: 1024px) { .upload-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header">
+          <h1 class="page-title">Upload Notes</h1>
+          <p class="page-subtitle">Upload PDF, DOCX, or TXT files to unlock AI-powered study tools</p>
+        </div>
+
+        <div class="upload-layout">
+          <!-- Upload Form -->
+          <div class="card">
+            <h3 class="font-bold mb-lg">Upload Study Material</h3>
+
+            <!-- Drop Zone -->
+            <div class="drop-zone" id="drop-zone">
+              <input type="file" id="file-input" accept=".pdf,.docx,.txt" />
+              <span class="drop-zone-icon">📁</span>
+              <h4 style="color: var(--text-primary); margin-bottom: 8px;">Drop your file here</h4>
+              <p style="color: var(--text-muted); font-size: var(--font-size-sm);">or click to browse</p>
+              <div style="margin-top: 16px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                <span class="badge badge-primary">PDF</span>
+                <span class="badge badge-accent">DOCX</span>
+                <span class="badge badge-success">TXT</span>
+                <span class="badge" style="background: rgba(100,100,100,0.1); color: var(--text-muted); border-color: transparent;">Max 10MB</span>
+              </div>
+            </div>
+
+            <!-- File Preview -->
+            <div class="file-preview hidden" id="file-preview">
+              <span class="file-preview-icon" id="preview-icon">📄</span>
+              <div class="file-preview-info">
+                <div class="file-preview-name" id="preview-name"></div>
+                <div class="file-preview-size" id="preview-size"></div>
+              </div>
+              <span class="remove-file" id="remove-file" title="Remove">✕</span>
+            </div>
+
+            <!-- Subject -->
+            <div class="form-group mt-lg">
+              <label class="form-label">Subject</label>
+              <div class="subjects-grid mb-md" id="subject-chips">
+                <div class="subject-chip" data-subject="Mathematics">📐 Math</div>
+                <div class="subject-chip" data-subject="Physics">⚛️ Physics</div>
+                <div class="subject-chip" data-subject="Chemistry">🧪 Chemistry</div>
+                <div class="subject-chip" data-subject="Biology">🧬 Biology</div>
+                <div class="subject-chip" data-subject="History">📜 History</div>
+                <div class="subject-chip" data-subject="Literature">📖 Literature</div>
+                <div class="subject-chip" data-subject="Computer Science">💻 CS</div>
+                <div class="subject-chip" data-subject="Economics">💰 Economics</div>
+                <div class="subject-chip" data-subject="Other">📁 Other</div>
+              </div>
+              <input class="form-input" type="text" id="subject-input" placeholder="Or type a custom subject..." />
+            </div>
+
+            <!-- Upload Progress -->
+            <div class="upload-progress" id="upload-progress">
+              <div class="flex justify-between text-sm mb-md" style="margin-bottom: 8px;">
+                <span style="color: var(--text-secondary);" id="progress-label">Uploading & processing...</span>
+                <span id="progress-pct" style="color: var(--primary-light); font-weight: 600;">0%</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+              </div>
+              <p style="color: var(--text-muted); font-size: var(--font-size-xs); margin-top: 8px;" id="progress-msg">Uploading to Firebase Storage...</p>
+            </div>
+
+            <button class="btn btn-primary btn-full mt-lg" id="upload-btn" disabled>
+              📤 Upload Note
+            </button>
+          </div>
+
+          <!-- Right Panel -->
+          <div style="display: flex; flex-direction: column; gap: var(--spacing-lg);">
+            <!-- Upload Tips -->
+            <div class="card">
+              <h4 class="font-bold mb-md">📋 Tips for Best Results</h4>
+              <ul style="display: flex; flex-direction: column; gap: 10px; padding-left: 4px;">
+                <li style="display: flex; gap: 10px; font-size: var(--font-size-sm); color: var(--text-secondary);">
+                  <span style="color: var(--success);">✓</span> Use text-based PDFs (not scanned images)
+                </li>
+                <li style="display: flex; gap: 10px; font-size: var(--font-size-sm); color: var(--text-secondary);">
+                  <span style="color: var(--success);">✓</span> Clearly structured notes work best
+                </li>
+                <li style="display: flex; gap: 10px; font-size: var(--font-size-sm); color: var(--text-secondary);">
+                  <span style="color: var(--success);">✓</span> Include headings and bullet points
+                </li>
+                <li style="display: flex; gap: 10px; font-size: var(--font-size-sm); color: var(--text-secondary);">
+                  <span style="color: var(--warning);">!</span> Scanned image PDFs may not extract text
+                </li>
+              </ul>
+            </div>
+
+            <!-- Recent Uploads -->
+            <div class="card">
+              <div class="flex items-center justify-between mb-md">
+                <h4 class="font-bold">Recent Uploads</h4>
+                <a href="notes.html" class="text-sm text-accent">View all</a>
+              </div>
+              <div id="recent-uploads">
+                <div class="shimmer-line full" style="margin-bottom: 10px; height: 16px;"></div>
+                <div class="shimmer-line medium" style="margin-bottom: 10px; height: 16px;"></div>
+                <div class="shimmer-line short" style="height: 16px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI } from './js/api.js';
+    import { showToast, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('upload');
+    renderTopbar('Upload Notes');
+    initAuthGuard();
+
+    let selectedFile = null;
+    let selectedSubject = '';
+
+    const fileInput = document.getElementById('file-input');
+    const dropZone = document.getElementById('drop-zone');
+    const filePreview = document.getElementById('file-preview');
+    const uploadBtn = document.getElementById('upload-btn');
+
+    const ICONS = { pdf: '📕', docx: '📘', txt: '📄' };
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function setFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['pdf', 'docx', 'txt'].includes(ext)) {
+        showToast('Only PDF, DOCX, and TXT files are allowed.', 'error'); return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('File size must be under 10MB.', 'error'); return;
+      }
+      selectedFile = file;
+      document.getElementById('preview-icon').textContent = ICONS[ext] || '📄';
+      document.getElementById('preview-name').textContent = file.name;
+      document.getElementById('preview-size').textContent = formatSize(file.size);
+      filePreview.classList.remove('hidden');
+      checkReady();
+    }
+
+    function checkReady() {
+      const subject = document.getElementById('subject-input').value.trim() || selectedSubject;
+      uploadBtn.disabled = !selectedFile || !subject;
+    }
+
+    fileInput.addEventListener('change', e => setFile(e.target.files[0]));
+    document.getElementById('remove-file').addEventListener('click', () => {
+      selectedFile = null; fileInput.value = '';
+      filePreview.classList.add('hidden');
+      uploadBtn.disabled = true;
+    });
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); setFile(e.dataTransfer.files[0]); });
+
+    // Subject chips
+    document.querySelectorAll('.subject-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.subject-chip').forEach(c => c.classList.remove('selected'));
+        chip.classList.add('selected');
+        selectedSubject = chip.dataset.subject;
+        document.getElementById('subject-input').value = selectedSubject;
+        checkReady();
+      });
+    });
+
+    document.getElementById('subject-input').addEventListener('input', (e) => {
+      selectedSubject = e.target.value.trim();
+      document.querySelectorAll('.subject-chip').forEach(c => c.classList.remove('selected'));
+      checkReady();
+    });
+
+    // Upload
+    uploadBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const subject = document.getElementById('subject-input').value.trim() || selectedSubject;
+      if (!subject) { showToast('Please select or enter a subject.', 'warning'); return; }
+
+      const progress = document.getElementById('upload-progress');
+      const fill = document.getElementById('progress-fill');
+      const pct = document.getElementById('progress-pct');
+      const msg = document.getElementById('progress-msg');
+
+      progress.style.display = 'block';
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = '⏳ Uploading...';
+
+      // Simulate progress
+      let prog = 0;
+      const timer = setInterval(() => {
+        prog = Math.min(prog + 5, 85);
+        fill.style.width = prog + '%';
+        pct.textContent = prog + '%';
+        if (prog >= 50) msg.textContent = 'Extracting text from document...';
+        if (prog >= 80) msg.textContent = 'Saving to your library...';
+      }, 200);
+
+      try {
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        formData.append('subject', subject);
+        const result = await notesAPI.upload(formData);
+
+        clearInterval(timer);
+        fill.style.width = '100%';
+        pct.textContent = '100%';
+        msg.textContent = 'Upload complete!';
+
+        showToast(`"${result.file_name}" uploaded successfully! 🎉`, 'success');
+        setTimeout(() => window.location.href = 'notes.html', 1500);
+      } catch (err) {
+        clearInterval(timer);
+        progress.style.display = 'none';
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = '📤 Upload Note';
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.addEventListener('auth:ready', async () => {
+      try {
+        const notes = await notesAPI.list();
+        const el = document.getElementById('recent-uploads');
+        if (notes.length === 0) {
+          el.innerHTML = '<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px 0;">No uploads yet</p>';
+          return;
+        }
+        el.innerHTML = notes.slice(0, 4).map(n => `
+          <div class="recent-uploads-item">
+            <span style="font-size:1.2rem;">${ICONS[n.file_type] || '📄'}</span>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${n.file_name}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${n.subject} · ${timeAgo(n.upload_date)}</div>
+            </div>
+          </div>
+        `).join('');
+      } catch(e) {}
+    });
+  </script>
+</body>
+</html>

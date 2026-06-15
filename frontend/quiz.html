@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Quiz — StudyAI</title>
+  <meta name="description" content="Generate and take AI-powered quizzes from your study notes." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .quiz-timer { font-size: var(--font-size-3xl); font-weight: 900; color: var(--text-primary); text-align: center; font-variant-numeric: tabular-nums; }
+    .timer-ring { margin: 0 auto 16px; display: block; }
+    .question-counter { font-size: var(--font-size-sm); color: var(--text-muted); text-align: center; margin-bottom: 24px; }
+    .question-text { font-size: var(--font-size-xl); font-weight: 700; color: var(--text-primary); margin-bottom: 28px; line-height: 1.4; text-align: center; }
+    .options-grid { display: flex; flex-direction: column; gap: 12px; }
+    .nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: var(--spacing-xl); }
+    .question-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 24px; }
+    .q-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-color); cursor: pointer; transition: all var(--transition-fast); }
+    .q-dot.answered { background: var(--primary); }
+    .q-dot.current { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+    .result-card { text-align: center; padding: var(--spacing-2xl); }
+    .score-circle { width: 160px; height: 160px; margin: 0 auto var(--spacing-xl); position: relative; }
+    .score-pct { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: var(--font-size-3xl); font-weight: 900; }
+    .result-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--border-color); gap: var(--spacing-md); }
+    .result-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+
+        <!-- Setup Phase -->
+        <div id="setup-phase">
+          <div class="page-header">
+            <h1 class="page-title">AI Quiz Generator</h1>
+            <p class="page-subtitle">Create intelligent quizzes from your study materials</p>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-xl);">
+            <div class="card">
+              <h3 class="font-bold mb-lg">Quiz Settings</h3>
+
+              <div class="form-group">
+                <label class="form-label">Select Note</label>
+                <select class="form-select" id="note-select"><option value="">-- Choose a note --</option></select>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Question Type</label>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                  <label class="quiz-option" style="cursor:pointer;">
+                    <input type="radio" name="quiz-type" value="mcq" checked style="display:none;" />
+                    <div style="text-align:center;width:100%;">
+                      <div style="font-size:1.5rem;margin-bottom:4px;">🔘</div>
+                      <div style="font-size:12px;font-weight:600;">MCQ</div>
+                    </div>
+                  </label>
+                  <label class="quiz-option" style="cursor:pointer;">
+                    <input type="radio" name="quiz-type" value="true_false" style="display:none;" />
+                    <div style="text-align:center;width:100%;">
+                      <div style="font-size:1.5rem;margin-bottom:4px;">✅</div>
+                      <div style="font-size:12px;font-weight:600;">True/False</div>
+                    </div>
+                  </label>
+                  <label class="quiz-option" style="cursor:pointer;">
+                    <input type="radio" name="quiz-type" value="mixed" style="display:none;" />
+                    <div style="text-align:center;width:100%;">
+                      <div style="font-size:1.5rem;margin-bottom:4px;">🔀</div>
+                      <div style="font-size:12px;font-weight:600;">Mixed</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Difficulty</label>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                  <label class="quiz-option" style="cursor:pointer;">
+                    <input type="radio" name="difficulty" value="easy" style="display:none;" />
+                    <div style="text-align:center;width:100%;"><div style="font-size:1.3rem;">🟢</div><div style="font-size:12px;font-weight:600;">Easy</div></div>
+                  </label>
+                  <label class="quiz-option selected" style="cursor:pointer;">
+                    <input type="radio" name="difficulty" value="medium" checked style="display:none;" />
+                    <div style="text-align:center;width:100%;"><div style="font-size:1.3rem;">🟡</div><div style="font-size:12px;font-weight:600;">Medium</div></div>
+                  </label>
+                  <label class="quiz-option" style="cursor:pointer;">
+                    <input type="radio" name="difficulty" value="hard" style="display:none;" />
+                    <div style="text-align:center;width:100%;"><div style="font-size:1.3rem;">🔴</div><div style="font-size:12px;font-weight:600;">Hard</div></div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Number of Questions: <span id="num-q-display" style="color:var(--primary-light);">10</span></label>
+                <input type="range" id="num-questions" min="3" max="20" value="10" style="width:100%;accent-color:var(--primary);" />
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>3</span><span>20</span></div>
+              </div>
+
+              <button class="btn btn-primary btn-full" id="generate-btn" disabled>
+                🎯 Generate Quiz
+              </button>
+            </div>
+
+            <!-- History -->
+            <div class="card">
+              <h3 class="font-bold mb-lg">Recent Quizzes</h3>
+              <div id="quiz-history">
+                <p style="color:var(--text-muted);font-size:13px;text-align:center;padding:40px 0;">No quizzes yet</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz Phase (hidden) -->
+        <div id="quiz-phase" class="hidden">
+          <div style="max-width: 700px; margin: 0 auto;">
+            <div class="card mb-lg" style="padding: 20px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="font-bold" id="quiz-title-display">Quiz</span>
+                <div class="quiz-timer" id="timer-display" style="font-size:1.5rem;">15:00</div>
+              </div>
+              <div class="progress-bar mt-sm"><div class="progress-fill" id="timer-bar" style="width:100%;background:var(--success);"></div></div>
+            </div>
+
+            <div class="question-dots" id="q-dots"></div>
+            <div class="question-counter" id="q-counter">Question 1 of 10</div>
+
+            <div class="card">
+              <div class="question-text" id="question-text"></div>
+              <div class="options-grid" id="options-grid"></div>
+
+              <div class="nav-row">
+                <button class="btn btn-ghost" id="prev-btn">← Previous</button>
+                <button class="btn btn-primary" id="next-btn">Next →</button>
+              </div>
+            </div>
+
+            <div class="text-center mt-lg">
+              <button class="btn btn-danger" id="submit-btn">Submit Quiz</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Phase (hidden) -->
+        <div id="results-phase" class="hidden">
+          <div style="max-width: 700px; margin: 0 auto;">
+            <div class="card result-card mb-lg score-reveal">
+              <h2 style="font-size: var(--font-size-2xl); margin-bottom: 8px;">Quiz Complete! 🏆</h2>
+              <div class="score-circle" id="score-circle-container">
+                <svg width="160" height="160" class="timer-ring">
+                  <circle cx="80" cy="80" r="70" fill="none" stroke="var(--border-color)" stroke-width="10"/>
+                  <circle cx="80" cy="80" r="70" fill="none" stroke="var(--success)" stroke-width="10"
+                    stroke-dasharray="439.8" stroke-dashoffset="439.8" id="score-ring"
+                    stroke-linecap="round" transform="rotate(-90 80 80)" style="transition: stroke-dashoffset 1.5s ease;"/>
+                </svg>
+                <div class="score-pct" id="score-pct">0%</div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px;">
+                <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:800;color:var(--success);" id="res-correct">0</div><div style="font-size:12px;color:var(--text-muted);">Correct</div></div>
+                <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:800;color:var(--danger);" id="res-wrong">0</div><div style="font-size:12px;color:var(--text-muted);">Wrong</div></div>
+                <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:800;color:var(--primary-light);" id="res-time">0s</div><div style="font-size:12px;color:var(--text-muted);">Time Taken</div></div>
+              </div>
+              <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;">
+                <button class="btn btn-primary" id="retake-btn">🔄 Retake Quiz</button>
+                <button class="btn btn-ghost" id="back-to-setup">← New Quiz</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="font-bold mb-lg">Answer Review</h3>
+              <div id="results-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI, quizzesAPI } from './js/api.js';
+    import { showToast, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('quiz');
+    renderTopbar('Quiz Generator');
+    initAuthGuard();
+
+    let quizData = null, currentQ = 0, answers = {}, timerInterval = null, timeLeft = 0, startTime = 0;
+    const urlParams = new URLSearchParams(window.location.search);
+    const preNote = urlParams.get('note');
+
+    // Radio styling
+    document.querySelectorAll('.quiz-option label, label.quiz-option').forEach(label => {
+      const radio = label.querySelector('input[type=radio]') || label;
+    });
+    document.querySelectorAll('input[type=radio]').forEach(radio => {
+      radio.addEventListener('change', () => {
+        const name = radio.name;
+        document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+          r.closest('label')?.classList.remove('selected');
+        });
+        radio.closest('label')?.classList.add('selected');
+      });
+    });
+
+    document.getElementById('num-questions').addEventListener('input', e => {
+      document.getElementById('num-q-display').textContent = e.target.value;
+    });
+
+    const generateBtn = document.getElementById('generate-btn');
+    document.getElementById('note-select').addEventListener('change', e => {
+      generateBtn.disabled = !e.target.value;
+    });
+
+    generateBtn.addEventListener('click', async () => {
+      const noteId = document.getElementById('note-select').value;
+      const quizType = document.querySelector('input[name="quiz-type"]:checked')?.value || 'mcq';
+      const difficulty = document.querySelector('input[name="difficulty"]:checked')?.value || 'medium';
+      const numQ = parseInt(document.getElementById('num-questions').value);
+
+      generateBtn.disabled = true;
+      generateBtn.textContent = '⏳ Generating quiz...';
+
+      try {
+        quizData = await quizzesAPI.generate({ note_id: noteId, quiz_type: quizType, difficulty, num_questions: numQ });
+        showToast('Quiz ready!', 'success');
+        startQuiz();
+      } catch(e) {
+        showToast(e.message, 'error');
+        generateBtn.disabled = false;
+        generateBtn.textContent = '🎯 Generate Quiz';
+      }
+    });
+
+    function startQuiz() {
+      document.getElementById('setup-phase').classList.add('hidden');
+      document.getElementById('quiz-phase').classList.remove('hidden');
+      currentQ = 0; answers = {};
+      document.getElementById('quiz-title-display').textContent = quizData.title;
+      timeLeft = quizData.time_limit_seconds;
+      startTime = Date.now();
+      renderQuestion();
+      startTimer();
+    }
+
+    function renderQuestion() {
+      const q = quizData.questions[currentQ];
+      const total = quizData.questions.length;
+      document.getElementById('q-counter').textContent = `Question ${currentQ + 1} of ${total}`;
+      document.getElementById('question-text').textContent = q.question;
+      document.getElementById('prev-btn').disabled = currentQ === 0;
+      document.getElementById('next-btn').textContent = currentQ === total - 1 ? 'Submit ✓' : 'Next →';
+
+      // Dots
+      document.getElementById('q-dots').innerHTML = quizData.questions.map((_, i) => `
+        <div class="q-dot ${answers[quizData.questions[i].question_id] ? 'answered' : ''} ${i === currentQ ? 'current' : ''}"></div>
+      `).join('');
+
+      // Options
+      const optionsGrid = document.getElementById('options-grid');
+      if (q.type === 'true_false') {
+        optionsGrid.innerHTML = ['True', 'False'].map(val => `
+          <div class="quiz-option ${answers[q.question_id] === val ? 'selected' : ''}" data-val="${val}">
+            <div class="option-label">${val === 'True' ? '✓' : '✗'}</div>
+            <span style="font-size:var(--font-size-base);color:var(--text-primary);">${val}</span>
+          </div>
+        `).join('');
+      } else {
+        optionsGrid.innerHTML = (q.options || []).map(opt => `
+          <div class="quiz-option ${answers[q.question_id] === opt.label ? 'selected' : ''}" data-val="${opt.label}">
+            <div class="option-label">${opt.label}</div>
+            <span style="font-size:var(--font-size-base);color:var(--text-primary);">${opt.text}</span>
+          </div>
+        `).join('');
+      }
+
+      optionsGrid.querySelectorAll('.quiz-option').forEach(opt => {
+        opt.addEventListener('click', () => {
+          optionsGrid.querySelectorAll('.quiz-option').forEach(o => o.classList.remove('selected'));
+          opt.classList.add('selected');
+          answers[q.question_id] = opt.dataset.val;
+          renderDots();
+        });
+      });
+    }
+
+    function renderDots() {
+      document.querySelectorAll('.q-dot').forEach((dot, i) => {
+        dot.classList.toggle('answered', !!answers[quizData.questions[i].question_id]);
+      });
+    }
+
+    document.getElementById('prev-btn').addEventListener('click', () => { if (currentQ > 0) { currentQ--; renderQuestion(); } });
+    document.getElementById('next-btn').addEventListener('click', () => {
+      if (currentQ < quizData.questions.length - 1) { currentQ++; renderQuestion(); }
+      else submitQuiz();
+    });
+    document.getElementById('submit-btn').addEventListener('click', () => {
+      if (confirm('Submit quiz now? Unanswered questions will be marked wrong.')) submitQuiz();
+    });
+
+    async function submitQuiz() {
+      clearInterval(timerInterval);
+      const timeTaken = Math.floor((Date.now() - startTime) / 1000);
+      try {
+        const result = await quizzesAPI.submit({ quiz_id: quizData.quiz_id, answers, time_taken_seconds: timeTaken });
+        showResults(result);
+      } catch(e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function showResults(result) {
+      document.getElementById('quiz-phase').classList.add('hidden');
+      document.getElementById('results-phase').classList.remove('hidden');
+      const pct = result.percentage;
+      document.getElementById('score-pct').textContent = pct + '%';
+      document.getElementById('res-correct').textContent = result.score;
+      document.getElementById('res-wrong').textContent = result.total - result.score;
+      document.getElementById('res-time').textContent = result.time_taken_seconds + 's';
+
+      // Animate ring
+      const ring = document.getElementById('score-ring');
+      const circumference = 439.8;
+      const color = pct >= 70 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)';
+      ring.style.stroke = color;
+      setTimeout(() => { ring.style.strokeDashoffset = circumference * (1 - pct / 100); }, 100);
+
+      document.getElementById('score-pct').style.color = color;
+
+      // Answer review
+      document.getElementById('results-list').innerHTML = result.question_results.map((r, i) => `
+        <div class="result-item">
+          <div style="flex:1;">
+            <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:6px;">${i+1}. ${r.question}</div>
+            <div style="font-size:12px;color:${r.is_correct ? 'var(--success-light)' : 'var(--danger-light)'};">
+              Your answer: <strong>${r.submitted_answer || '(no answer)'}</strong>
+              ${!r.is_correct ? `· Correct: <strong>${r.correct_answer}</strong>` : ''}
+            </div>
+            ${r.explanation ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">💡 ${r.explanation}</div>` : ''}
+          </div>
+          <span style="font-size:1.4rem;">${r.is_correct ? '✅' : '❌'}</span>
+        </div>
+      `).join('');
+    }
+
+    function startTimer() {
+      const display = document.getElementById('timer-display');
+      const bar = document.getElementById('timer-bar');
+      const total = timeLeft;
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        const m = Math.floor(timeLeft / 60);
+        const s = timeLeft % 60;
+        display.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+        bar.style.width = (timeLeft / total * 100) + '%';
+        if (timeLeft <= 60) { bar.style.background = 'var(--warning)'; display.classList.add('timer-warning'); }
+        if (timeLeft <= 30) bar.style.background = 'var(--danger)';
+        if (timeLeft <= 0) { clearInterval(timerInterval); showToast('Time is up! Submitting...', 'warning'); submitQuiz(); }
+      }, 1000);
+    }
+
+    document.getElementById('retake-btn').addEventListener('click', () => {
+      document.getElementById('results-phase').classList.add('hidden');
+      currentQ = 0; answers = {};
+      timeLeft = quizData.time_limit_seconds;
+      startTime = Date.now();
+      document.getElementById('quiz-phase').classList.remove('hidden');
+      renderQuestion();
+      startTimer();
+    });
+
+    document.getElementById('back-to-setup').addEventListener('click', () => {
+      document.getElementById('results-phase').classList.add('hidden');
+      document.getElementById('setup-phase').classList.remove('hidden');
+      document.getElementById('generate-btn').textContent = '🎯 Generate Quiz';
+    });
+
+    document.addEventListener('auth:ready', async () => {
+      const notes = await notesAPI.list().catch(() => []);
+      const sel = document.getElementById('note-select');
+      notes.forEach(n => { const o = document.createElement('option'); o.value = n.note_id; o.textContent = n.file_name; sel.appendChild(o); });
+      if (preNote) { sel.value = preNote; generateBtn.disabled = false; }
+
+      const quizHistory = await quizzesAPI.list().catch(() => []);
+      const histEl = document.getElementById('quiz-history');
+      if (quizHistory.length > 0) {
+        histEl.innerHTML = quizHistory.slice(0, 6).map(q => `
+          <div class="card" style="margin-bottom:10px;padding:14px;">
+            <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">${q.title}</div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="badge ${q.difficulty === 'easy' ? 'badge-success' : q.difficulty === 'hard' ? 'badge-danger' : 'badge-warning'}">${q.difficulty}</span>
+              ${q.completed ? `<span class="badge badge-accent">${q.percentage}%</span>` : '<span class="badge">Not taken</span>'}
+              <span style="font-size:11px;color:var(--text-muted);">${timeAgo(q.created_at)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    });
+  </script>
+</body>
+</html>

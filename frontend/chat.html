@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Chat — StudyAI</title>
+  <meta name="description" content="Chat with your study notes using Gemini AI. Get context-aware answers." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .chat-layout { display: grid; grid-template-columns: 280px 1fr; gap: var(--spacing-lg); height: calc(100vh - var(--topbar-height) - 80px); min-height: 600px; }
+    .chat-sidebar { display: flex; flex-direction: column; gap: var(--spacing-md); overflow: hidden; }
+    .chat-main { display: flex; flex-direction: column; background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; }
+    .chat-header { padding: 16px 20px; border-bottom: 1px solid var(--border-color); background: var(--glass-bg); backdrop-filter: var(--glass-blur); display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .chat-row { display: flex; gap: 10px; align-items: flex-end; }
+    .chat-row.user { flex-direction: row-reverse; }
+    .chat-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+    .chat-avatar.ai { background: var(--gradient-primary); }
+    .chat-avatar.user { background: rgba(6,182,212,0.2); }
+    .chat-sources { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .source-tag { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: rgba(99,102,241,0.1); color: var(--primary-light); border: 1px solid rgba(99,102,241,0.2); }
+    .chat-input-area { padding: 16px; border-top: 1px solid var(--border-color); display: flex; gap: 10px; align-items: flex-end; flex-shrink: 0; background: var(--glass-bg); }
+    .chat-textarea { flex: 1; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 16px; padding: 12px 16px; color: var(--text-primary); font-family: var(--font-family); font-size: var(--font-size-sm); resize: none; outline: none; min-height: 44px; max-height: 120px; transition: border-color var(--transition-fast); line-height: 1.5; }
+    .chat-textarea:focus { border-color: var(--primary); }
+    .send-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--gradient-primary); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: var(--shadow-primary); transition: all var(--transition-fast); flex-shrink: 0; }
+    .send-btn:hover { transform: scale(1.08); box-shadow: 0 8px 24px rgba(99,102,241,0.5); }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .conv-item { padding: 10px 12px; border-radius: var(--radius-md); cursor: pointer; transition: background var(--transition-fast); border: 1px solid transparent; }
+    .conv-item:hover { background: var(--bg-card-hover); border-color: var(--border-color); }
+    .conv-item.active { background: rgba(99,102,241,0.1); border-color: var(--primary); }
+    .conv-title { font-size: 12px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .note-selector { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    @media (max-width: 1024px) { .chat-layout { grid-template-columns: 1fr; height: auto; } .chat-sidebar { display: none; } .chat-main { min-height: 500px; } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter" style="height: calc(100vh - var(--topbar-height));">
+        <div class="page-header" style="margin-bottom: var(--spacing-lg);">
+          <h1 class="page-title">AI Chat</h1>
+          <p class="page-subtitle">Ask questions about your notes — AI answers from your content only</p>
+        </div>
+
+        <div class="chat-layout">
+          <!-- Left sidebar -->
+          <div class="chat-sidebar">
+            <div class="note-selector card" style="flex-shrink:0;">
+              <label class="form-label">Active Note</label>
+              <select class="form-select" id="note-select" style="margin-top: 4px;">
+                <option value="">-- Select a note to chat with --</option>
+              </select>
+            </div>
+
+            <div class="card" style="flex: 1; overflow: hidden; display: flex; flex-direction: column;">
+              <div class="flex items-center justify-between mb-md">
+                <h4 class="font-bold">Conversations</h4>
+                <button class="btn btn-ghost btn-sm" id="new-conv-btn">+ New</button>
+              </div>
+              <div id="conversations-list" style="flex:1;overflow-y:auto;">
+                <p style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px 0;">No conversations yet</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat main -->
+          <div class="chat-main">
+            <div class="chat-header">
+              <div class="chat-avatar ai">🤖</div>
+              <div>
+                <div style="font-weight:700;font-size:14px;" id="active-note-name">Select a note to start chatting</div>
+                <div style="font-size:11px;color:var(--text-muted);">Powered by Gemini AI · Answers based on your notes only</div>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+              <!-- Welcome message -->
+              <div class="chat-row">
+                <div class="chat-avatar ai">🤖</div>
+                <div>
+                  <div class="chat-bubble assistant">
+                    👋 Hello! I'm your AI study assistant. Select a note from the left panel and ask me anything about it. I'll answer based on your uploaded content only.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-input-area">
+              <textarea class="chat-textarea" id="chat-input" placeholder="Ask a question about your notes..." rows="1" disabled></textarea>
+              <button class="send-btn" id="send-btn" disabled title="Send">
+                ➤
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI, chatAPI } from './js/api.js';
+    import { showToast, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('chat');
+    renderTopbar('AI Chat');
+    initAuthGuard();
+
+    let selectedNoteId = null, selectedNoteName = '', conversationId = null, allConversations = [];
+    const urlParams = new URLSearchParams(window.location.search);
+    const preNote = urlParams.get('note');
+
+    const chatInput = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const messagesEl = document.getElementById('chat-messages');
+
+    document.getElementById('note-select').addEventListener('change', async function() {
+      selectedNoteId = this.value;
+      const opt = this.options[this.selectedIndex];
+      selectedNoteName = opt.textContent;
+      document.getElementById('active-note-name').textContent = selectedNoteId ? selectedNoteName : 'Select a note to start chatting';
+      chatInput.disabled = !selectedNoteId;
+      sendBtn.disabled = !selectedNoteId;
+      conversationId = null;
+      if (selectedNoteId) {
+        chatInput.focus();
+        loadConversationsForNote();
+      }
+    });
+
+    async function loadConversationsForNote() {
+      try {
+        allConversations = await chatAPI.listConversations();
+        renderConversationsList();
+      } catch(e) {}
+    }
+
+    function renderConversationsList() {
+      const el = document.getElementById('conversations-list');
+      const filtered = allConversations.filter(c => !selectedNoteId || c.note_id === selectedNoteId);
+      if (filtered.length === 0) {
+        el.innerHTML = '<p style="color:var(--text-muted);font-size:12px;text-align:center;padding:20px 0;">No conversations yet</p>';
+        return;
+      }
+      el.innerHTML = filtered.map(c => `
+        <div class="conv-item ${c.conversation_id === conversationId ? 'active' : ''}" data-id="${c.conversation_id}">
+          <div class="conv-title">Conversation</div>
+          <div class="conv-meta">${timeAgo(c.updated_at)}</div>
+        </div>
+      `).join('');
+      el.querySelectorAll('.conv-item').forEach(item => {
+        item.addEventListener('click', () => loadConversation(item.dataset.id));
+      });
+    }
+
+    async function loadConversation(convId) {
+      conversationId = convId;
+      try {
+        const conv = await chatAPI.getConversation(convId);
+        messagesEl.innerHTML = '';
+        appendWelcome();
+        conv.messages.forEach(m => appendMessage(m.role, m.content, m.sources));
+        renderConversationsList();
+      } catch(e) {
+        showToast('Failed to load conversation', 'error');
+      }
+    }
+
+    document.getElementById('new-conv-btn').addEventListener('click', () => {
+      conversationId = null;
+      messagesEl.innerHTML = '';
+      appendWelcome();
+      renderConversationsList();
+    });
+
+    function appendWelcome() {
+      messagesEl.insertAdjacentHTML('beforeend', `
+        <div class="chat-row">
+          <div class="chat-avatar ai">🤖</div>
+          <div><div class="chat-bubble assistant">👋 Hello! I'm your AI study assistant. Ask me anything about your selected note.</div></div>
+        </div>
+      `);
+    }
+
+    function appendMessage(role, content, sources = []) {
+      const isUser = role === 'user';
+      const html = `
+        <div class="chat-row ${isUser ? 'user' : ''}">
+          ${!isUser ? '<div class="chat-avatar ai">🤖</div>' : ''}
+          <div>
+            <div class="chat-bubble ${role}">${escapeHtml(content).replace(/\n/g, '<br>')}</div>
+            ${sources.length > 0 ? `<div class="chat-sources">${sources.map(s => `<span class="source-tag">📎 ${s}</span>`).join('')}</div>` : ''}
+          </div>
+          ${isUser ? '<div class="chat-avatar user">👤</div>' : ''}
+        </div>
+      `;
+      messagesEl.insertAdjacentHTML('beforeend', html);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function appendTyping() {
+      const el = document.createElement('div');
+      el.className = 'chat-row';
+      el.id = 'typing-indicator';
+      el.innerHTML = `
+        <div class="chat-avatar ai">🤖</div>
+        <div class="typing-indicator">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      `;
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function removeTyping() {
+      document.getElementById('typing-indicator')?.remove();
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function sendMessage() {
+      const msg = chatInput.value.trim();
+      if (!msg || !selectedNoteId) return;
+
+      chatInput.value = '';
+      chatInput.style.height = 'auto';
+      sendBtn.disabled = true;
+      appendMessage('user', msg);
+      appendTyping();
+
+      try {
+        const result = await chatAPI.sendMessage({
+          note_id: selectedNoteId,
+          message: msg,
+          conversation_id: conversationId
+        });
+        removeTyping();
+        conversationId = result.conversation_id;
+        appendMessage('assistant', result.message.content, result.sources);
+        loadConversationsForNote();
+      } catch(e) {
+        removeTyping();
+        appendMessage('assistant', `Sorry, I encountered an error: ${e.message}. Please try again.`);
+      } finally {
+        sendBtn.disabled = !selectedNoteId;
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    chatInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+    chatInput.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+
+    // Suggested questions
+    const suggestions = ['What are the main topics covered?', 'Summarize the key concepts', 'What are the most important points to remember?'];
+    const suggestionsEl = document.createElement('div');
+    suggestionsEl.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 12px;flex-shrink:0;';
+    suggestionsEl.innerHTML = suggestions.map(s => `<button class="btn btn-ghost btn-sm suggestion" style="font-size:11px;">${s}</button>`).join('');
+    document.querySelector('.chat-input-area').before(suggestionsEl);
+    suggestionsEl.querySelectorAll('.suggestion').forEach(btn => {
+      btn.addEventListener('click', () => { if (selectedNoteId) { chatInput.value = btn.textContent; sendMessage(); } else showToast('Please select a note first.', 'warning'); });
+    });
+
+    document.addEventListener('auth:ready', async () => {
+      const notes = await notesAPI.list().catch(() => []);
+      const sel = document.getElementById('note-select');
+      notes.forEach(n => { const o = document.createElement('option'); o.value = n.note_id; o.textContent = n.file_name; sel.appendChild(o); });
+      if (preNote) { sel.value = preNote; sel.dispatchEvent(new Event('change')); }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — StudyAI</title>
+  <meta name="description" content="Your AI study assistant dashboard — stats, recent activity, and quick actions." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .quick-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--spacing-md); margin-bottom: var(--spacing-xl); }
+    .quick-action { background: var(--gradient-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--spacing-lg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-sm); text-align: center; text-decoration: none; transition: all var(--transition-base); cursor: pointer; }
+    .quick-action:hover { border-color: var(--primary); box-shadow: var(--shadow-primary); transform: translateY(-3px); }
+    .quick-action-icon { font-size: 2rem; }
+    .quick-action-label { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-secondary); }
+    .quick-action:hover .quick-action-label { color: var(--primary-light); }
+    .activity-item { display: flex; align-items: flex-start; gap: var(--spacing-md); padding: var(--spacing-md) 0; border-bottom: 1px solid var(--border-color); }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-icon { width: 40px; height: 40px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; background: rgba(99,102,241,0.1); }
+    .activity-content { flex: 1; }
+    .activity-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-primary); }
+    .activity-time { font-size: var(--font-size-xs); color: var(--text-muted); margin-top: 2px; }
+    .welcome-banner { background: linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(6,182,212,0.1) 100%); border: 1px solid rgba(99,102,241,0.25); border-radius: var(--radius-xl); padding: var(--spacing-2xl); margin-bottom: var(--spacing-xl); position: relative; overflow: hidden; }
+    .welcome-banner::after { content: '🎓'; position: absolute; right: 32px; top: 50%; transform: translateY(-50%); font-size: 5rem; opacity: 0.12; }
+    @media (max-width: 1024px) { .quick-actions { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 768px) { .quick-actions { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+
+        <!-- Welcome Banner -->
+        <div class="welcome-banner">
+          <h1 id="welcome-msg" class="page-title" style="font-size: var(--font-size-3xl); margin-bottom: 8px;">Good morning! 👋</h1>
+          <p class="page-subtitle">Ready to boost your studies today?</p>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid-4 stagger-in mb-lg" id="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon purple">📚</div>
+            <div>
+              <div class="stat-value" id="stat-notes">—</div>
+              <div class="stat-label">Notes Uploaded</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon cyan">📝</div>
+            <div>
+              <div class="stat-value" id="stat-summaries">—</div>
+              <div class="stat-label">Summaries Generated</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green">📊</div>
+            <div>
+              <div class="stat-value" id="stat-quizzes">—</div>
+              <div class="stat-label">Quizzes Taken</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon amber">🃏</div>
+            <div>
+              <div class="stat-value" id="stat-flashcards">—</div>
+              <div class="stat-label">Flashcards Created</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <h3 class="mb-md" style="color: var(--text-secondary); font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;">Quick Actions</h3>
+        <div class="quick-actions mb-lg">
+          <a href="upload.html" class="quick-action">
+            <span class="quick-action-icon">📤</span>
+            <span class="quick-action-label">Upload Notes</span>
+          </a>
+          <a href="summary.html" class="quick-action">
+            <span class="quick-action-icon">📝</span>
+            <span class="quick-action-label">Generate Summary</span>
+          </a>
+          <a href="quiz.html" class="quick-action">
+            <span class="quick-action-icon">📊</span>
+            <span class="quick-action-label">Create Quiz</span>
+          </a>
+          <a href="flashcards.html" class="quick-action">
+            <span class="quick-action-icon">🃏</span>
+            <span class="quick-action-label">Flashcards</span>
+          </a>
+          <a href="chat.html" class="quick-action">
+            <span class="quick-action-icon">💬</span>
+            <span class="quick-action-label">AI Chat</span>
+          </a>
+        </div>
+
+        <!-- Recent Activity & Notes Split -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="flex items-center justify-between mb-md">
+              <h3 class="font-bold">Recent Activity</h3>
+              <a href="analytics.html" class="text-sm text-accent">View all →</a>
+            </div>
+            <div id="activity-list">
+              <div class="empty-state" style="padding: 32px;">
+                <div class="empty-icon">📋</div>
+                <p class="empty-title" style="font-size: 14px;">No recent activity</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="flex items-center justify-between mb-md">
+              <h3 class="font-bold">Recent Notes</h3>
+              <a href="notes.html" class="text-sm text-accent">View all →</a>
+            </div>
+            <div id="recent-notes">
+              <div class="shimmer-line full" style="margin-bottom: 12px; height: 20px;"></div>
+              <div class="shimmer-line medium" style="margin-bottom: 12px; height: 20px;"></div>
+              <div class="shimmer-line short" style="height: 20px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { analyticsAPI, notesAPI } from './js/api.js';
+    import { loadNotifications, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('dashboard');
+    renderTopbar('Dashboard');
+    initAuthGuard();
+
+    function animateCounter(el, target) {
+      let current = 0;
+      const step = Math.ceil(target / 30);
+      const timer = setInterval(() => {
+        current = Math.min(current + step, target);
+        el.textContent = current;
+        if (current >= target) clearInterval(timer);
+      }, 40);
+    }
+
+    document.addEventListener('auth:ready', async ({ detail }) => {
+      // Welcome message
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+      const name = detail.profile?.display_name || detail.user.displayName || 'Student';
+      document.getElementById('welcome-msg').textContent = `${greeting}, ${name}! 👋`;
+
+      // Load stats
+      try {
+        const stats = await analyticsAPI.getStats();
+        animateCounter(document.getElementById('stat-notes'), stats.total_notes);
+        animateCounter(document.getElementById('stat-summaries'), stats.total_summaries);
+        animateCounter(document.getElementById('stat-quizzes'), stats.total_quizzes);
+        animateCounter(document.getElementById('stat-flashcards'), stats.total_flashcards);
+      } catch(e) {
+        ['stat-notes','stat-summaries','stat-quizzes','stat-flashcards'].forEach(id => {
+          document.getElementById(id).textContent = '0';
+        });
+      }
+
+      // Load recent activity
+      try {
+        const { activities } = await analyticsAPI.getRecentActivity(8);
+        const activityEl = document.getElementById('activity-list');
+        if (activities && activities.length > 0) {
+          activityEl.innerHTML = activities.map(a => `
+            <div class="activity-item">
+              <div class="activity-icon">${getNotifIcon(a.type)}</div>
+              <div class="activity-content">
+                <div class="activity-title">${a.title}</div>
+                <div class="activity-time">${timeAgo(a.created_at)}</div>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          activityEl.innerHTML = `<div class="empty-state" style="padding:32px;"><div class="empty-icon">📋</div><p class="empty-title" style="font-size:14px;">No recent activity</p></div>`;
+        }
+      } catch(e) {}
+
+      // Load recent notes
+      try {
+        const notes = await notesAPI.list();
+        const notesEl = document.getElementById('recent-notes');
+        if (notes && notes.length > 0) {
+          notesEl.innerHTML = notes.slice(0, 5).map(n => `
+            <div class="activity-item">
+              <div class="activity-icon">${getFileIcon(n.file_type)}</div>
+              <div class="activity-content">
+                <div class="activity-title">${n.file_name}</div>
+                <div class="activity-time">${n.subject} · ${timeAgo(n.upload_date)}</div>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          notesEl.innerHTML = `<div class="empty-state" style="padding:32px;"><div class="empty-icon">📚</div><p class="empty-title" style="font-size:14px;">No notes yet</p><a href="upload.html" class="btn btn-primary btn-sm mt-md">Upload first note</a></div>`;
+        }
+      } catch(e) {}
+
+      // Load notifications
+      loadNotifications();
+    });
+
+    function getNotifIcon(type) {
+      return { upload: '📤', summary: '📝', quiz: '📊', quiz_complete: '🏆', flashcards: '🃏', announcement: '📢' }[type] || '🔔';
+    }
+    function getFileIcon(type) {
+      return { pdf: '📕', docx: '📘', txt: '📄' }[type] || '📄';
+    }
+  </script>
+</body>
+</html>

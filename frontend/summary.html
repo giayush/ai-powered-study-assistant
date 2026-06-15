@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Summary — StudyAI</title>
+  <meta name="description" content="Generate AI-powered summaries, key points, and concept extractions from your notes." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/sidebar.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <style>
+    .summary-layout { display: grid; grid-template-columns: 320px 1fr; gap: var(--spacing-xl); }
+    .summary-content { background: var(--bg-input); border-radius: var(--radius-md); padding: var(--spacing-xl); min-height: 300px; line-height: 1.8; color: var(--text-secondary); white-space: pre-wrap; font-size: var(--font-size-base); }
+    .key-point { display: flex; gap: var(--spacing-md); padding: var(--spacing-md) 0; border-bottom: 1px solid var(--border-color); }
+    .key-point:last-child { border-bottom: none; }
+    .key-point-dot { width: 8px; height: 8px; background: var(--gradient-primary); border-radius: 50%; flex-shrink: 0; margin-top: 8px; }
+    .concept-card { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: var(--spacing-md); margin-bottom: var(--spacing-sm); }
+    .concept-name { font-weight: 700; color: var(--primary-light); margin-bottom: 4px; }
+    .concept-def { color: var(--text-secondary); font-size: var(--font-size-sm); line-height: 1.6; }
+    .history-item { padding: var(--spacing-md); border-radius: var(--radius-md); cursor: pointer; transition: background var(--transition-fast); border: 1px solid transparent; margin-bottom: 6px; }
+    .history-item:hover { background: var(--bg-card-hover); border-color: var(--border-color); }
+    .history-item.active { background: rgba(99,102,241,0.1); border-color: var(--primary); }
+    @media (max-width: 1024px) { .summary-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content" id="main-content">
+      <div class="page-container page-enter">
+        <div class="page-header">
+          <h1 class="page-title">AI Summary Generator</h1>
+          <p class="page-subtitle">Transform your notes into structured summaries with Gemini AI</p>
+        </div>
+
+        <div class="summary-layout">
+          <!-- Left: Controls -->
+          <div style="display: flex; flex-direction: column; gap: var(--spacing-lg);">
+            <div class="card">
+              <h4 class="font-bold mb-md">Select Note</h4>
+              <select class="form-select" id="note-select">
+                <option value="">-- Choose a note --</option>
+              </select>
+
+              <h4 class="font-bold mt-lg mb-md">Summary Type</h4>
+              <div class="tabs" style="flex-direction: column; background: transparent; padding: 0; gap: 6px;">
+                <button class="tab-btn active" data-type="concise" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; padding: 10px 14px; flex: none;">
+                  📋 Concise Summary
+                </button>
+                <button class="tab-btn" data-type="detailed" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; padding: 10px 14px; flex: none;">
+                  📄 Detailed Summary
+                </button>
+                <button class="tab-btn" data-type="key_points" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; padding: 10px 14px; flex: none;">
+                  🔑 Key Points
+                </button>
+                <button class="tab-btn" data-type="concepts" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; padding: 10px 14px; flex: none;">
+                  💡 Important Concepts
+                </button>
+              </div>
+
+              <button class="btn btn-primary btn-full mt-lg" id="generate-btn" disabled>
+                ✨ Generate Summary
+              </button>
+            </div>
+
+            <!-- History -->
+            <div class="card">
+              <h4 class="font-bold mb-md">History</h4>
+              <div id="summary-history">
+                <p style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 16px;">No summaries yet</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Output -->
+          <div class="card" style="display: flex; flex-direction: column; gap: var(--spacing-lg);">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold" id="output-title">Summary Output</h3>
+              <div class="flex gap-sm">
+                <button class="btn btn-ghost btn-sm" id="copy-btn" style="display:none;">📋 Copy</button>
+                <button class="btn btn-ghost btn-sm" id="save-btn" style="display:none;">💾 Saved</button>
+              </div>
+            </div>
+
+            <!-- Empty state -->
+            <div class="empty-state" id="empty-state">
+              <div class="empty-icon">📝</div>
+              <h3 class="empty-title">No Summary Yet</h3>
+              <p class="empty-description">Select a note and choose a summary type, then click Generate.</p>
+            </div>
+
+            <!-- Loading -->
+            <div class="hidden text-center" id="loading-state" style="padding: 60px 20px;">
+              <div class="loading-spinner" style="margin: 0 auto 20px;"></div>
+              <p class="loading-text">Gemini AI is generating your summary...</p>
+            </div>
+
+            <!-- Output -->
+            <div class="hidden" id="output-state">
+              <!-- Concise / Detailed -->
+              <div id="text-output" class="summary-content hidden"></div>
+              <!-- Key Points -->
+              <div id="points-output" class="hidden"></div>
+              <!-- Concepts -->
+              <div id="concepts-output" class="hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { renderSidebar, renderTopbar } from './js/sidebar.js';
+    import { initAuthGuard, initTheme, setTheme } from './js/auth.js';
+    import { notesAPI, summariesAPI } from './js/api.js';
+    import { showToast, timeAgo } from './js/notifications.js';
+
+    window.setTheme = setTheme;
+    initTheme();
+    renderSidebar('summary');
+    renderTopbar('AI Summary');
+    initAuthGuard();
+
+    let selectedType = 'concise';
+    let allSummaries = [];
+
+    // Pre-select note from URL param
+    const urlParams = new URLSearchParams(window.location.search);
+    const preselectedNote = urlParams.get('note');
+
+    // Type buttons
+    document.querySelectorAll('.tab-btn[data-type]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn[data-type]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedType = btn.dataset.type;
+      });
+    });
+
+    const generateBtn = document.getElementById('generate-btn');
+    const noteSelect = document.getElementById('note-select');
+    noteSelect.addEventListener('change', () => {
+      generateBtn.disabled = !noteSelect.value;
+    });
+
+    generateBtn.addEventListener('click', async () => {
+      const noteId = noteSelect.value;
+      if (!noteId) return;
+
+      document.getElementById('empty-state').classList.add('hidden');
+      document.getElementById('output-state').classList.add('hidden');
+      document.getElementById('loading-state').classList.remove('hidden');
+      generateBtn.disabled = true;
+      generateBtn.textContent = '⏳ Generating...';
+
+      try {
+        const result = await summariesAPI.generate(noteId, selectedType);
+        showOutput(result);
+        allSummaries.unshift(result);
+        renderHistory();
+        showToast('Summary generated!', 'success');
+      } catch(e) {
+        showToast(e.message, 'error');
+        document.getElementById('empty-state').classList.remove('hidden');
+      } finally {
+        document.getElementById('loading-state').classList.add('hidden');
+        generateBtn.disabled = false;
+        generateBtn.textContent = '✨ Generate Summary';
+      }
+    });
+
+    function showOutput(data) {
+      document.getElementById('output-state').classList.remove('hidden');
+      document.getElementById('copy-btn').style.display = 'inline-flex';
+      document.getElementById('save-btn').style.display = 'inline-flex';
+
+      const textOut = document.getElementById('text-output');
+      const pointsOut = document.getElementById('points-output');
+      const conceptsOut = document.getElementById('concepts-output');
+      textOut.classList.add('hidden');
+      pointsOut.classList.add('hidden');
+      conceptsOut.classList.add('hidden');
+
+      const labels = { concise: '📋 Concise Summary', detailed: '📄 Detailed Summary', key_points: '🔑 Key Points', concepts: '💡 Important Concepts' };
+      document.getElementById('output-title').textContent = labels[data.summary_type] || 'Summary';
+
+      if (data.summary_type === 'key_points') {
+        let points;
+        try { points = JSON.parse(data.content); } catch { points = [data.content]; }
+        pointsOut.innerHTML = points.map(p => `<div class="key-point"><div class="key-point-dot"></div><span style="color:var(--text-secondary);">${p}</span></div>`).join('');
+        pointsOut.classList.remove('hidden');
+      } else if (data.summary_type === 'concepts') {
+        let concepts;
+        try { concepts = JSON.parse(data.content); } catch { concepts = []; }
+        conceptsOut.innerHTML = concepts.map(c => `<div class="concept-card"><div class="concept-name">💡 ${c.concept}</div><div class="concept-def">${c.definition}</div></div>`).join('');
+        conceptsOut.classList.remove('hidden');
+      } else {
+        textOut.textContent = data.content;
+        textOut.classList.remove('hidden');
+      }
+
+      // Copy button
+      document.getElementById('copy-btn').onclick = () => {
+        navigator.clipboard.writeText(data.content).then(() => showToast('Copied to clipboard!', 'success'));
+      };
+    }
+
+    function renderHistory() {
+      const el = document.getElementById('summary-history');
+      if (allSummaries.length === 0) {
+        el.innerHTML = '<p style="color:var(--text-muted);font-size:13px;text-align:center;padding:16px;">No summaries yet</p>';
+        return;
+      }
+      const typeIcons = { concise: '📋', detailed: '📄', key_points: '🔑', concepts: '💡' };
+      el.innerHTML = allSummaries.slice(0, 6).map((s, i) => `
+        <div class="history-item" data-index="${i}">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span>${typeIcons[s.summary_type] || '📝'}</span>
+            <span style="font-size:12px;font-weight:600;color:var(--text-primary);">${s.summary_type.replace('_', ' ')}</span>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${timeAgo(s.created_at)}</div>
+        </div>
+      `).join('');
+      el.querySelectorAll('.history-item').forEach(item => {
+        item.addEventListener('click', () => {
+          el.querySelectorAll('.history-item').forEach(i => i.classList.remove('active'));
+          item.classList.add('active');
+          showOutput(allSummaries[item.dataset.index]);
+          document.getElementById('empty-state').classList.add('hidden');
+          document.getElementById('loading-state').classList.add('hidden');
+        });
+      });
+    }
+
+    document.addEventListener('auth:ready', async () => {
+      try {
+        const notes = await notesAPI.list();
+        notes.forEach(n => {
+          const opt = document.createElement('option');
+          opt.value = n.note_id;
+          opt.textContent = n.file_name;
+          noteSelect.appendChild(opt);
+        });
+        if (preselectedNote) {
+          noteSelect.value = preselectedNote;
+          generateBtn.disabled = false;
+        }
+      } catch(e) {}
+
+      try {
+        allSummaries = await summariesAPI.list();
+        renderHistory();
+      } catch(e) {}
+    });
+  </script>
+</body>
+</html>
